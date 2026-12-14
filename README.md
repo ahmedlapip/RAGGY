@@ -1,78 +1,81 @@
-# RAG System
+# Retrieval-Augmented Generation (RAG)
 
-Retrieval-Augmented Generation API
+The main idea of this project is to let a language model answer questions using information from documents, rather than relying only on what the model learned during training.
 
-## Requirements
+The system handles the full process, from uploading and processing documents to retrieving relevant text and generating an answer. It also returns the retrieved sources so that users can see what information the answer is based on.
 
-- Python 3.14+
-- Docker & Docker Compose
+## How it works
 
-## Installation
+1. Create a project and upload PDF or TXT files.
+2. Split the documents into smaller chunks and store them in MongoDB.
+3. Generate embeddings for the chunks and store them in Qdrant.
+4. When a user asks a question, retrieve the most relevant chunks using vector similarity.
+5. Pass the retrieved context and the question to the language model and return the answer with its sources.
+
+```text
+Documents -> Chunking -> Embeddings -> Qdrant
+                                         |
+Question -> Query embedding -> Retrieval |
+                                  |
+                         Context + question
+                                  |
+                           Language model
+                                  |
+                          Answer + sources
+```
+
+## Implementation
+
+- **FastAPI:** API for project management, document processing, retrieval and question answering.
+- **MongoDB:** stores project information and document chunks.
+- **Qdrant:** stores embeddings and supports semantic search.
+- **LangChain and PyMuPDF:** document loading and text splitting.
+- **Streamlit:** interface for document processing and asking questions.
+- **Docker Compose:** runs the API, interface and databases together.
+
+The language model and embedding providers are separated from the rest of the system, so they can be changed through configuration without rewriting the retrieval pipeline.
+
+## Running the project
+
+Clone the repository:
 
 ```bash
-# Clone and navigate to project
-cd RAG
-
-# Create virtual environment
-python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Setup environment variables
+git clone https://github.com/ahmedlapip/RAG-Project.git
+cd RAG-Project
 cp .env.example .env
 ```
 
-## Configuration
+Set the model providers and any required API keys in `.env`. Do not commit this file.
 
-Edit `.env` file and add your API keys:
-
-```env
-# MongoDB
-MONGODB_URI_DOCKER_IMAGE="mongodb://mongo:27017"
-MONGODB_DB_NAME="mini_rag_db"
-
-# Qdrant (optional - uses local storage by default)
-QDRANT_API_URL=""
-QDRANT_API_KEY=""
-
-# LLM Providers
-GENERATION_BACKEND="Cohere"
-EMBEDDINGS_BACKEND="Cohere"
-GENERATION_MODEL="command-r"
-EMBEDDING_MODEL="embed-multilingual-v3.0"
-EMBEDDING_MODEL_SIZE=1024
-COHERE_API_KEY="your_cohere_api_key"
-```
-
-## Running
-
-### Using Docker (Recommended)
+Run the services using Docker:
 
 ```bash
-docker-compose -f docker/docker-compose.yaml up --build
+docker compose -f docker/docker-compose.yaml up --build
 ```
 
-### Local Development
+- Streamlit interface: http://localhost:8501
+- API documentation: http://localhost:8000/docs
+- Qdrant: http://localhost:6333
+
+For local development, the API Dockerfile uses Python 3.11. Install the dependencies from `requirements.txt`, configure MongoDB and Qdrant, and run:
 
 ```bash
 python -m uvicorn src.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-## Services
+## Main API endpoints
 
-| Service | URL |
-|---------|-----|
-| API | http://localhost:8000 |
-| Docs | http://localhost:8000/docs |
-| Qdrant | http://localhost:6333 |
+| Operation | Endpoint |
+| --- | --- |
+| Project management | `/api/v1/project` |
+| Upload a file | `/api/v1/data/upload/{proj_id}` |
+| Process a file | `/api/v1/data/process/{project_id}` |
+| Vectorize document chunks | `/api/v1/nlp/vectorize/{project_id}` |
+| Semantic search | `/api/v1/nlp/search/{project_id}` |
+| Question answering | `/api/v1/nlp/answer/{project_id}` |
 
-## API Endpoints
+## Further reading
 
-- **Project**: `/api/v1/project`
-- **File Upload**: `/api/v1/data/upload/{proj_id}`
-- **Process**: `/api/v1/data/process/{project_id}`
-- **Vectorize**: `/api/v1/nlp/vectorize/{project_id}`
-- **Search**: `/api/v1/nlp/search/{project_id}`
-- **Answer**: `/api/v1/nlp/answer/{project_id}`
+The [technical documentation](docs/Documentation.md) explains the system architecture, data flow and provider interfaces in more detail.
+
+This is an implementation of a RAG pipeline, not a benchmark of retrieval quality. An important next step is to evaluate how the chunk size, embedding model and number of retrieved chunks affect the answers.
